@@ -1,0 +1,218 @@
+import streamlit as st
+import random
+import time
+
+# ページ設定
+st.set_page_config(
+    page_title="昭和女子大学附属昭和中 4教科Web演習",
+    page_icon="🌸",
+    layout="wide"
+)
+
+# セッション状態の初期化
+if "math_score" not in st.session_state:
+    st.session_state.math_score = 0
+    st.session_state.math_total = 0
+
+if "sci_pool" not in st.session_state:
+    st.session_state.sci_pool = [
+        {"q": "植物が光のエネルギーを使って、水と二酸化炭素からデンプンと酸素をつくる働きは？", "a": "光合成", "exp": "葉の葉緑体で行われる大切なはたらきです。"},
+        {"q": "ふりこが1往復する時間は、ふりこの「おもりの重さ」「ふれはば」「長さ」のうち何で決まる？", "a": "長さ", "exp": "ふりこの長さが長いほど、1往復する時間は長くなります。"},
+        {"q": "二酸化炭素を石灰水に通すと、何色ににごりますか？（漢字1文字）", "a": "白", "exp": "石灰水は二酸化炭素と反応して白くにごります。"},
+        {"q": "流れる水のはたらきで、川の外側の岸がけずられるはたらきは？（ひらがな可）", "a": "しん食", "exp": "カーブの外側は流れが速いため「しん食」、内側は「たい積」が起こります。"},
+        {"q": "ヒトの血液中で、肺から全身へ酸素を運ぶはたらきをする成分は？", "a": "赤血球", "exp": "赤血球に含まれるヘモグロビンが酸素を運びます。"},
+        {"q": "水よう液の性質を調べるとき、リトマス紙の「青色」を「赤色」に変えるのは何性？", "a": "酸性", "exp": "「あ（青）からあ（赤）へ変わったら酸性」と覚えましょう。"}
+    ]
+    st.session_state.sci_score = 0
+    st.session_state.sci_total = 0
+
+if "soc_pool" not in st.session_state:
+    st.session_state.soc_pool = [
+        {"q": "夏に南東の季節風がふき、太平洋側で降水量が多くなる日本の気候区分は？", "a": "太平洋側の気候", "exp": "冬は北西の季節風が山脈にぶつかるため、太平洋側は乾燥します。"},
+        {"q": "1192年（または1185年）に鎌倉幕府を開いた初代将軍は誰？", "a": "源頼朝", "exp": "朝廷から征夷大将軍に任命され、武士による政治を始めました。"},
+        {"q": "日本国憲法の3つの基本原理は「国民主権」「平和主義」と、もう1つは何？", "a": "基本的人権の尊重", "exp": "すべての人が生まれながらに持つ権利を大切にする考え方です。"},
+        {"q": "日本三景の1つで、京都府北部の宮津湾にある砂州（さす）は？", "a": "天橋立", "exp": "松島（宮城県）・天橋立（京都府）・厳島（広島県）が日本三景です。"},
+        {"q": "1600年に徳川家康が石田三成らの西軍を破った、天下分け目の戦いは？", "a": "関ヶ原の戦い", "exp": "現在の岐阜県関ケ原町で行われた戦いです。"},
+        {"q": "日本の都道府県の中で、面積が最も小さいのはどこ？", "a": "香川県", "exp": "四国地方にある香川県が日本で最も面積が小さい都道府県です。"}
+    ]
+    st.session_state.soc_score = 0
+    st.session_state.soc_total = 0
+
+# ==========================================
+# 左側サイドバー（目次・ナビゲーション）
+# ==========================================
+with st.sidebar:
+    st.title("📚 学習目次")
+    st.caption("昭和女子大学附属昭和中学校 対策")
+    st.divider()
+
+    menu = st.radio(
+        "ページを選んでください：",
+        [
+            "🏠 0. トップ・学習の記録",
+            "📐 1. 算数（計算・文章題）",
+            "✍️ 2. 国語（100字作文）",
+            "🔬 3. 理科（一問一答・計算）",
+            "🌍 4. 社会（一問一答・計算）"
+        ]
+    )
+
+    st.divider()
+    st.markdown("**📊 現在の成績サマリー**")
+    st.write(f"・算数：{st.session_state.math_score} / {st.session_state.math_total} 問")
+    st.write(f"・理科：{st.session_state.sci_score} / {st.session_state.sci_total} 問")
+    st.write(f"・社会：{st.session_state.soc_score} / {st.session_state.soc_total} 問")
+
+# ==========================================
+# 0. トップ・学習の記録ページ
+# ==========================================
+if menu == "🏠 0. トップ・学習の記録":
+    st.title("🌸 昭和女子大学附属昭和中学校 4教科対策サイト")
+    st.write("左側の **「📚 学習目次」** から、勉強したい教科を選んでスタートしよう！")
+    st.divider()
+
+    col1, col2, col3 = st.columns(3)
+    col1.metric("📐 算数の正解数", f"{st.session_state.math_score} 問", f"全 {st.session_state.math_total} 問挑戦")
+    col2.metric("🔬 理科の正解数", f"{st.session_state.sci_score} 問", f"全 {st.session_state.sci_total} 問挑戦")
+    col3.metric("🌍 社会の正解数", f"{st.session_state.soc_score} 問", f"全 {st.session_state.soc_total} 問挑戦")
+
+    st.subheader("📖 各教科の対策ガイド")
+    st.markdown("""
+    * **1. 算数（50分・100点）：** 前半の計算・逆算をミスなく素早く解くことが最優先です。
+    * **2. 国語（50分・100点）：** 読解と知識に加え、自分の経験や考えを書く「100字作文」が重要です。
+    * **3. 理科（2科目50分・50点）：** 実験の条件整理や基本用語を1問10秒以内で引き出せるようにします。
+    * **4. 社会（2科目50分・50点）：** 地理・歴史・公民のつながりと、資料・計算問題をテンポよく解きます。
+    """)
+
+# ==========================================
+# 1. 算数ページ
+# ==========================================
+elif menu == "📐 1. 算数（計算・文章題）":
+    st.title("📐 1. 算数（無限自動生成トレーニング）")
+
+    sub_math = st.selectbox("◆ 練習する単元（小目次）を選択：", ["全ジャンルミックス", "逆算（基本・カッコ付き）", "速さ・割合の文章題"])
+
+    def make_math_q(selected_sub):
+        if selected_sub == "逆算（基本・カッコ付き）":
+            mode = random.choice(["gyakusan1", "gyakusan2"])
+        elif selected_sub == "速さ・割合の文章題":
+            mode = random.choice(["speed", "percent"])
+        else:
+            mode = random.choice(["gyakusan1", "gyakusan2", "speed", "percent"])
+
+        if mode == "gyakusan1":
+            x, a, b = random.randint(3, 18), random.randint(2, 9), random.randint(4, 25)
+            total = a * x + b
+            return f"【逆算】 {a} × □ ＋ {b} ＝ {total} のとき、□に入る数は？", x, f"({total} － {b}) ÷ {a} ＝ {x}"
+        elif mode == "gyakusan2":
+            x, a, b, c = random.randint(3, 15), random.randint(2, 8), random.randint(3, 15), random.randint(2, 10)
+            total = a * (x + b) - c
+            return f"【応用逆算】 {a} × (□ ＋ {b}) － {c} ＝ {total} のとき、□に入る数は？", x, f"({total} ＋ {c}) ÷ {a} － {b} ＝ {x}"
+        elif mode == "speed":
+            spd = random.choice([40, 50, 60, 70, 80])
+            hr = random.randint(2, 6)
+            return f"【速さ】時速 {spd} kmで走る車が {spd * hr} km進むのに何時間かかりますか？", hr, f"{spd * hr} ÷ {spd} ＝ {hr} 時間"
+        else:
+            base = random.choice([200, 400, 500, 800, 1000, 2000])
+            rate = random.choice([10, 20, 25, 30, 40])
+            ans = int(base * rate / 100)
+            return f"【割合】定価 {base} 円の品物の {rate}％ 引きの「値引き額」は何円ですか？", ans, f"{base} × {rate/100} ＝ {ans} 円"
+
+    if "math_q" not in st.session_state:
+        st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = make_math_q(sub_math)
+
+    st.info(st.session_state.math_q)
+
+    with st.form("math_form"):
+        user_math = st.number_input("答え（半角整数）を入力：", step=1, value=0)
+        c1, c2 = st.columns(2)
+        submitted = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
+        next_btn = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
+
+        if submitted:
+            st.session_state.math_total += 1
+            if int(user_math) == st.session_state.math_ans:
+                st.session_state.math_score += 1
+                st.success(f"⭕ 大正解！（答え：{st.session_state.math_ans}）\n\n解説：{st.session_state.math_exp}")
+            else:
+                st.error(f"❌ おしい！ 正解は「{st.session_state.math_ans}」です。\n\n解説：{st.session_state.math_exp}")
+
+        if next_btn:
+            st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = make_math_q(sub_math)
+            st.rerun()
+
+# ==========================================
+# 2. 国語ページ
+# ==========================================
+elif menu == "✍️ 2. 国語（100字作文）":
+    st.title("✍️ 2. 国語（100字作文セルフチェッカー）")
+    themes = [
+        "最近「努力してよかった」と感じた出来事を、理由も含めて100字以内で書きなさい。",
+        "「約束を守ること」がなぜ大切なのか、あなたの考えを100字以内で書きなさい。",
+        "周りの人と協力して何かを成し遂げた経験を、学んだことと共に100字以内で書きなさい。",
+        "あなたが大切にしている言葉やモットーについて、理由も含めて100字以内で書きなさい。"
+    ]
+    selected_theme = st.selectbox("◆ 練習するお題を選んでください：", themes)
+    essay = st.text_area("ここに作文を入力してください（句読点も1文字に数えます）：", height=130)
+
+    length = len(essay.replace("\n", ""))
+    st.write(f"**現在の文字数：** {length} 文字 （目標：90〜100字）")
+
+    if st.button("先生に添削してもらう", type="primary"):
+        clean_text = essay.replace("\n", "").strip()
+        n = len(clean_text)
+        if n == 0:
+            st.warning("作文を入力してからボタンを押してください。")
+        else:
+            if 90 <= n <= 100:
+                st.success(f"⭕ 【文字数：{n}字】 完璧です！9割以上しっかり書けています。")
+            elif n < 90:
+                st.warning(f"△ 【文字数：{n}字】 少し短いです。あと {90 - n} 字ほど理由や気持ちをくわしく書きましょう。")
+            else:
+                st.error(f"❌ 【文字数：{n}字】 {n - 100} 字オーバーしています。削りましょう。")
+
+            if clean_text.endswith("。"):
+                st.success("⭕ 【文末の記号】 句点「。」で正しく終わっています。")
+            else:
+                st.warning("△ 【文末の記号】 最後は句点「。」で終わるようにしましょう。")
+
+            has_desu = ("です。" in clean_text) or ("ます。" in clean_text)
+            has_da = ("だ。" in clean_text) or ("である。" in clean_text)
+            if has_desu and has_da:
+                st.error("❌ 【文体の統一】 「です・ます」と「だ・である」が混ざっています。")
+            else:
+                st.success("⭕ 【文体の統一】 文末の表現がきれいに統一されています。")
+
+# ==========================================
+# 理科・社会 共通のクイズ表示関数
+# ==========================================
+def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc_func):
+    st.title(title_str)
+    sub_mode = st.selectbox("◆ 出題パターン（小目次）を選択：", ["用語＋計算ミックス", "用語一問一答のみ", "計算問題のみ（無限生成）"], key=f"{key_prefix}_sub")
+
+    q_state_key = f"{key_prefix}_current"
+    time_state_key = f"{key_prefix}_start"
+
+    def pick_new_q():
+        if sub_mode == "計算問題のみ（無限生成）":
+            return calc_func()
+        elif sub_mode == "用語一問一答のみ":
+            return random.choice(st.session_state[pool_key])
+        else:
+            return calc_func() if random.random() < 0.35 else random.choice(st.session_state[pool_key])
+
+    if q_state_key not in st.session_state:
+        st.session_state[q_state_key] = pick_new_q()
+        st.session_state[time_state_key] = time.time()
+
+    current_item = st.session_state[q_state_key]
+    st.info(current_item["q"])
+
+    with st.form(f"{key_prefix}_form"):
+        ans_input = st.text_input("あなたの答えを入力：")
+        c1, c2 = st.columns(2)
+        sub = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
+        nxt = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
+
+        if sub:
+            sec = round(time.time() - st.session_state[time_state_key],
