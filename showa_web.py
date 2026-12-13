@@ -215,4 +215,59 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
         nxt = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
 
         if sub:
-            sec = round(time.time() - st.session_state[time_state_key],
+            sec = round(time.time() - st.session_state[time_state_key], 1)
+            st.session_state[total_key] += 1
+            if ans_input.strip() == current_item["a"]:
+                st.session_state[score_key] += 1
+                spd = "10秒以内クリア！" if sec <= 10.0 else "次は10秒以内を目指そう！"
+                st.success(f"⭕ 大正解！（{sec}秒 ／ {spd}）\n\n【解説】{current_item['exp']}")
+            else:
+                st.error(f"❌ おしい！ 正解は「{current_item['a']}」です。（{sec}秒）\n\n【解説】{current_item['exp']}")
+
+        if nxt:
+            st.session_state[q_state_key] = pick_new_q()
+            st.session_state[time_state_key] = time.time()
+            st.rerun()
+
+    with st.expander("＋ 過去問から新しい問題を追加する"):
+        new_q = st.text_input("問題文", key=f"{key_prefix}_nq")
+        new_a = st.text_input("正解（完全一致）", key=f"{key_prefix}_na")
+        new_exp = st.text_input("解説メモ（任意）", key=f"{key_prefix}_nexp")
+        if st.button("リストに追加", key=f"{key_prefix}_addbtn"):
+            if new_q.strip() and new_a.strip():
+                st.session_state[pool_key].append({
+                    "q": new_q.strip(),
+                    "a": new_a.strip(),
+                    "exp": new_exp.strip() or "自分で追加した過去問です。"
+                })
+                st.success("追加しました！次の問題から出題されます。")
+
+# ==========================================
+# 3. 理科ページ
+# ==========================================
+if menu == "🔬 3. 理科（一問一答・計算）":
+    def gen_sci_calc():
+        w1 = random.choice([10, 20, 30, 40])
+        d1 = random.randint(2, 6)
+        d2 = random.choice([2, 5, 10])
+        w2 = int((w1 * d1) / d2)
+        return {
+            "q": f"【てこの計算】支点から左に {d1}cm に {w1}g のおもりをつるしました。右に {d2}cm につるしてつり合わせるには何g？（数字のみ）",
+            "a": str(w2),
+            "exp": f"({w1} × {d1}) ÷ {d2} ＝ {w2}g です。"
+        }
+    render_quiz_page("sci", "🔬 3. 理科（一問一答・計算）", "sci_pool", "sci_score", "sci_total", gen_sci_calc)
+
+# ==========================================
+# 4. 社会ページ
+# ==========================================
+elif menu == "🌍 4. 社会（一問一答・計算）":
+    def gen_soc_calc():
+        lon = random.choice([15, 30, 45, 60, 75, 90, 120, 135])
+        diff = int(lon / 15)
+        return {
+            "q": f"【時差の計算】日本の標準時子午線（東経135度）と、経度が {lon} 度ちがう都市との時差は何時間？（数字のみ）",
+            "a": str(diff),
+            "exp": f"1時間に15度回転するため、{lon} ÷ 15 ＝ {diff}時間です。"
+        }
+    render_quiz_page("soc", "🌍 4. 社会（一問一答・計算）", "soc_pool", "soc_score", "soc_total", gen_soc_calc)
