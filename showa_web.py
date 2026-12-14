@@ -15,6 +15,7 @@ st.set_page_config(
 if "math_score" not in st.session_state:
     st.session_state.math_score = 0
     st.session_state.math_total = 0
+    st.session_state.math_q_id = 0
 
 if "jp_pool" not in st.session_state:
     st.session_state.jp_pool = [
@@ -33,6 +34,7 @@ if "jp_pool" not in st.session_state:
     ]
     st.session_state.jp_score = 0
     st.session_state.jp_total = 0
+    st.session_state.jp_q_id = 0
 
 if "sci_pool" not in st.session_state:
     st.session_state.sci_pool = [
@@ -45,6 +47,7 @@ if "sci_pool" not in st.session_state:
     ]
     st.session_state.sci_score = 0
     st.session_state.sci_total = 0
+    st.session_state.sci_q_id = 0
 
 if "soc_pool" not in st.session_state:
     st.session_state.soc_pool = [
@@ -57,6 +60,7 @@ if "soc_pool" not in st.session_state:
     ]
     st.session_state.soc_score = 0
     st.session_state.soc_total = 0
+    st.session_state.soc_q_id = 0
 
 # ==========================================
 # AI添削用関数（Gemini API呼び出し）
@@ -178,21 +182,25 @@ elif menu == "📐 1. 算数（計算・文章題）":
 
     st.info(st.session_state.math_q)
 
-    with st.form("math_form"):
-        user_math = st.number_input("答え（半角整数）を入力：", step=1, value=0)
+    with st.form(f"math_form_{st.session_state.math_q_id}"):
+        user_math = st.number_input("答え（半角整数）を入力：", step=1, value=None, placeholder="ここに数字を入力", key=f"math_input_{st.session_state.math_q_id}")
         c1, c2 = st.columns(2)
         submitted = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
         next_btn = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
 
         if submitted:
-            st.session_state.math_total += 1
-            if int(user_math) == st.session_state.math_ans:
-                st.session_state.math_score += 1
-                st.success(f"⭕ 大正解！（答え：{st.session_state.math_ans}）\n\n解説：{st.session_state.math_exp}")
+            if user_math is None:
+                st.warning("答えの数字を入力してから「答え合わせ」を押してください。")
             else:
-                st.error(f"❌ おしい！ 正解は「{st.session_state.math_ans}」です。\n\n解説：{st.session_state.math_exp}")
+                st.session_state.math_total += 1
+                if int(user_math) == st.session_state.math_ans:
+                    st.session_state.math_score += 1
+                    st.success(f"⭕ 大正解！（答え：{st.session_state.math_ans}）\n\n解説：{st.session_state.math_exp}")
+                else:
+                    st.error(f"❌ おしい！ 正解は「{st.session_state.math_ans}」です。\n\n解説：{st.session_state.math_exp}")
 
         if next_btn:
+            st.session_state.math_q_id += 1
             st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = make_math_q(sub_math)
             st.rerun()
 
@@ -221,7 +229,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
         if selected_theme.startswith("【自由題】"):
             selected_theme = st.text_input("過去問のお題を入力してください：", placeholder="例：あなたが学校生活で一番大切にしていることを100字以内で書きなさい。")
 
-        # リアルタイム文字数カウント用のテキストエリア
         essay = st.text_area(
             "ここに作文を入力してください（入力後、枠の外をクリックまたはCtrl+Enterで文字数が即時更新されます）：",
             height=130,
@@ -231,7 +238,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
         clean_text = essay.replace("\n", "")
         length = len(clean_text)
 
-        # リアルタイム文字数ゲージとステータス表示
         col_cnt1, col_cnt2 = st.columns([1, 2])
         with col_cnt1:
             if 90 <= length <= 100:
@@ -246,7 +252,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
             st.write("文字数ゲージ（緑色の満タン近くがベスト！）")
             st.progress(progress_val)
 
-        # AI添削設定（任意）
         with st.expander("🤖 AIの先生による本格添削を使う（Gemini APIキー設定）"):
             st.caption("Google AI Studio で取得した無料APIキーを入れると、AIが内容や表現まで詳しく添削してくれます。未入力でも基本ルール添削が使えます。")
             api_key = st.text_input("Gemini APIキー（AIza...）を入力：", type="password", key="gemini_api_key")
@@ -258,7 +263,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
                 st.warning("作文を入力してからボタンを押してください。")
             else:
                 st.subheader("📋 添削結果")
-                # 1. ルールベースの基本チェック
                 if 90 <= n <= 100:
                     st.success(f"⭕ 【文字数：{n}字】 9割以上しっかり書けています！")
                 elif n < 90:
@@ -278,7 +282,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
                 else:
                     st.success("⭕ 【文体の統一】 文末の表現がきれいに統一されています。")
 
-                # 2. Gemini APIキーが入力されている場合はAI添削を実行
                 if api_key.strip():
                     with st.spinner("AIの先生が作文を読んで添削しています..."):
                         try:
@@ -289,7 +292,6 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
                             st.error(f"AI添削の通信でエラーが出ました（APIキーを確認してください）：{e}")
 
     else:
-        # 四字熟語・慣用句・ことわざクイズ
         jp_filter = st.selectbox("◆ ジャンルを選択：", ["すべてミックス", "【四字熟語】", "【慣用句】", "【ことわざ】"])
 
         def pick_jp_q():
@@ -304,8 +306,8 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
         curr_jp = st.session_state.jp_current
         st.info(curr_jp["q"])
 
-        with st.form("jp_quiz_form"):
-            jp_ans = st.text_input("答えを入力してください：")
+        with st.form(f"jp_quiz_form_{st.session_state.jp_q_id}"):
+            jp_ans = st.text_input("答えを入力してください：", value="", key=f"jp_input_{st.session_state.jp_q_id}")
             c1, c2 = st.columns(2)
             sub_jp = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
             nxt_jp = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
@@ -319,6 +321,7 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
                     st.error(f"❌ おしい！ 正解は「{curr_jp['a']}」です。\n\n【解説】{curr_jp['exp']}")
 
             if nxt_jp:
+                st.session_state.jp_q_id += 1
                 st.session_state.jp_current = pick_jp_q()
                 st.rerun()
 
@@ -345,6 +348,10 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
 
     q_state_key = f"{key_prefix}_current"
     time_state_key = f"{key_prefix}_start"
+    id_state_key = f"{key_prefix}_q_id"
+
+    if id_state_key not in st.session_state:
+        st.session_state[id_state_key] = 0
 
     def pick_new_q():
         if sub_mode == "計算問題のみ（無限生成）":
@@ -361,8 +368,9 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
     current_item = st.session_state[q_state_key]
     st.info(current_item["q"])
 
-    with st.form(f"{key_prefix}_form"):
-        ans_input = st.text_input("あなたの答えを入力：")
+    q_id = st.session_state[id_state_key]
+    with st.form(f"{key_prefix}_form_{q_id}"):
+        ans_input = st.text_input("あなたの答えを入力：", value="", key=f"{key_prefix}_input_{q_id}")
         c1, c2 = st.columns(2)
         sub = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
         nxt = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
@@ -378,6 +386,7 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
                 st.error(f"❌ おしい！ 正解は「{current_item['a']}」です。（{sec}秒）\n\n【解説】{current_item['exp']}")
 
         if nxt:
+            st.session_state[id_state_key] += 1
             st.session_state[q_state_key] = pick_new_q()
             st.session_state[time_state_key] = time.time()
             st.rerun()
