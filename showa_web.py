@@ -48,6 +48,7 @@ if "sci_pool" not in st.session_state:
     st.session_state.sci_score = 0
     st.session_state.sci_total = 0
     st.session_state.sci_q_id = 0
+    st.session_state.sci_times = []
 
 if "soc_pool" not in st.session_state:
     st.session_state.soc_pool = [
@@ -61,6 +62,42 @@ if "soc_pool" not in st.session_state:
     st.session_state.soc_score = 0
     st.session_state.soc_total = 0
     st.session_state.soc_q_id = 0
+    st.session_state.soc_times = []
+
+if "exam_history" not in st.session_state:
+    st.session_state.exam_history = []
+
+# ==========================================
+# ご意見番（学習データ分析ロジック）
+# ==========================================
+def get_advisor_summary():
+    m_tot, m_ok = st.session_state.math_total, st.session_state.math_score
+    j_tot, j_ok = st.session_state.jp_total, st.session_state.jp_score
+    s_tot, s_ok = st.session_state.sci_total, st.session_state.sci_score
+    c_tot, c_ok = st.session_state.soc_total, st.session_state.soc_score
+
+    all_tot = m_tot + j_tot + s_tot + c_tot
+    all_ok = m_ok + j_ok + s_ok + c_ok
+
+    if all_tot == 0:
+        return "まだ演習データがありません。まずは各教科を3問ずつ、または「⏱️ 4科目総合テスト」を1回解いて実力を見せてください！"
+
+    rates = {}
+    if m_tot > 0: rates["算数"] = m_ok / m_tot
+    if j_tot > 0: rates["国語（語彙）"] = j_ok / j_tot
+    if s_tot > 0: rates["理科"] = s_ok / s_tot
+    if c_tot > 0: rates["社会"] = c_ok / c_tot
+
+    weakest = min(rates, key=rates.get)
+    strongest = max(rates, key=rates.get)
+    overall_rate = int((all_ok / all_tot) * 100)
+
+    if overall_rate >= 85 and all_tot >= 10:
+        return f"現在の全体正答率は {overall_rate}%。{strongest}が特に仕上がっています。この調子で「4科目総合テスト」のタイム短縮に挑みましょう！"
+    elif rates[weakest] < 0.6:
+        return f"全体正答率は {overall_rate}% です。今は「{weakest}」（正答率 {int(rates[weakest]*100)}%）が最大の伸びしろ！ここを重点的に固めましょう。"
+    else:
+        return f"全体正答率は {overall_rate}%。バランス良く解けていますが、「{weakest}」の精度をあと1割上げると合格圏がグッと近づきます。"
 
 # ==========================================
 # 問題生成ヘルパー関数
@@ -112,27 +149,12 @@ def gen_soc_calc():
     }
 
 # ==========================================
-# AI添削用関数（Gemini API呼び出し）
+# AI連携用関数（Gemini API呼び出し）
 # ==========================================
-def ask_gemini_essay(api_key, theme, essay_text):
+def ask_gemini_api(api_key, prompt_text):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key.strip()}"
-    prompt = f"""
-あなたは中学受験の国語専門の優しい先生です。小学6年生の受験生が書いた「100字作文」を添削してください。
-
-【お題】
-{theme}
-
-【生徒の作文（{len(essay_text)}文字）】
-{essay_text}
-
-以下の4つの項目で、小学生にもわかりやすく丁寧にアドバイスをしてください。
-1. **総合評価（100点満点中 何点か）**：一言でほめるポイントも添えてください。
-2. **良かった点**：お題への答え方や表現で良いところを1〜2つ。
-3. **改善アドバイス**：文字数（90〜100字が理想）や、理由・具体例の書き方で直すとさらに良くなる点。
-4. **お手本（リライト例）**：生徒の元の文章の良さを活かしつつ、90〜100字に整えた模範解答例を1つ（文字数も明記）。
-"""
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}]
+        "contents": [{"parts": [{"text": prompt_text}]}]
     }
     req = urllib.request.Request(
         url,
@@ -145,7 +167,7 @@ def ask_gemini_essay(api_key, theme, essay_text):
         return result["candidates"][0]["content"]["parts"][0]["text"]
 
 # ==========================================
-# 左側サイドバー（目次・ナビゲーション）
+# 左側サイドバー（目次・ナビゲーション・ご意見番）
 # ==========================================
 with st.sidebar:
     st.title("📚 学習目次")
@@ -156,6 +178,7 @@ with st.sidebar:
         "ページを選んでください：",
         [
             "🏠 0. トップ・学習の記録",
+            "🎓 6. 受験のプロ・ご意見番",
             "⏱️ 5. 4科目総合テスト（10分）",
             "📐 1. 算数（計算・文章題）",
             "✍️ 2. 国語（100字作文・語彙）",
@@ -171,12 +194,16 @@ with st.sidebar:
     st.write(f"・理科：{st.session_state.sci_score} / {st.session_state.sci_total} 問")
     st.write(f"・社会：{st.session_state.soc_score} / {st.session_state.soc_total} 問")
 
+    st.divider()
+    st.markdown("**🧐 ご意見番のひと言**")
+    st.info(get_advisor_summary())
+
 # ==========================================
 # 0. トップ・学習の記録ページ
 # ==========================================
 if menu == "🏠 0. トップ・学習の記録":
     st.title("🌸 昭和女子大学附属昭和中学校 4教科対策サイト")
-    st.write("左側の **「📚 学習目次」** から、勉強したい教科や「⏱️ 4科目総合テスト（10分）」を選んでスタートしよう！")
+    st.write("左側の **「📚 学習目次」** から、勉強したい教科や「🎓 受験のプロ・ご意見番」「⏱️ 4科目総合テスト（10分）」を選んでスタートしよう！")
     st.divider()
 
     col1, col2, col3, col4 = st.columns(4)
@@ -187,12 +214,120 @@ if menu == "🏠 0. トップ・学習の記録":
 
     st.subheader("📖 各教科の対策ガイド")
     st.markdown("""
+    * **🎓 受験のプロ・ご意見番：** あなたの成績・解答スピードを自動分析し、合格に向けた学習戦略をアドバイスします。
     * **⏱️ 4科目総合テスト（10分）：** 算数3問・国語3問・理科3問・社会3問（計12問）を10分以内で解く実力診断テストです。
     * **1. 算数（50分・100点）：** 前半の計算・逆算をミスなく素早く解くことが最優先です。
     * **2. 国語（50分・100点）：** 読解と語彙（四字熟語・慣用句・ことわざ）に加え、自分の経験や考えを書く「100字作文」が重要です。
     * **3. 理科（2科目50分・50点）：** 実験の条件整理や基本用語を1問10秒以内で引き出せるようにします。
     * **4. 社会（2科目50分・50点）：** 地理・歴史・公民のつながりと、資料・計算問題をテンポよく解きます。
     """)
+
+# ==========================================
+# 6. 受験のプロ・ご意見番ページ
+# ==========================================
+elif menu == "🎓 6. 受験のプロ・ご意見番":
+    st.title("🎓 受験のプロ・ご意見番（弱点分析 ＆ 作戦会議）")
+    st.write("あなたの演習データと解答スピードをもとに、合格のために「今やるべきこと」をズバリ診断します。")
+    st.divider()
+
+    m_tot, m_ok = st.session_state.math_total, st.session_state.math_score
+    j_tot, j_ok = st.session_state.jp_total, st.session_state.jp_score
+    s_tot, s_ok = st.session_state.sci_total, st.session_state.sci_score
+    c_tot, c_ok = st.session_state.soc_total, st.session_state.soc_score
+    all_tot = m_tot + j_tot + s_tot + c_tot
+    all_ok = m_ok + j_ok + s_ok + c_ok
+
+    # 1. 総合診断レポート
+    st.subheader("📋 1. 現在の仕上がり診断レポート")
+    if all_tot == 0:
+        st.warning("まだ問題を解いた記録がありません。まずは「⏱️ 4科目総合テスト（10分）」を1回受けてみると、正確な診断が出せます！")
+    else:
+        overall_rate = int((all_ok / all_tot) * 100)
+        sci_avg = round(sum(st.session_state.sci_times) / len(st.session_state.sci_times), 1) if st.session_state.sci_times else None
+        soc_avg = round(sum(st.session_state.soc_times) / len(st.session_state.soc_times), 1) if st.session_state.soc_times else None
+
+        c1, c2, c3 = st.columns(3)
+        c1.metric("総合正答率", f"{overall_rate} %", f"{all_ok} / {all_tot} 問正解")
+        c2.metric("理科の平均解答タイム", f"{sci_avg} 秒" if sci_avg else "計測なし", "目標：10.0秒以内" if sci_avg else "")
+        c3.metric("社会の平均解答タイム", f"{soc_avg} 秒" if soc_avg else "計測なし", "目標：10.0秒以内" if soc_avg else "")
+
+        st.markdown("### 🗣️ ご意見番からの具体的アドバイス")
+        # 算数診断
+        if m_tot == 0:
+            st.write("・**📐 算数：** まだ演習記録がありません。まずは逆算と割合を5問解いて計算感覚を確かめましょう。")
+        elif (m_ok / m_tot) < 0.7:
+            st.error(f"・**📐 算数（正答率 {int(m_ok/m_tot*100)}%）：** 計算・逆算の取りこぼしが目立ちます。本番では前半の計算ミスが命取りになるため、途中式をメモに書いて確実に合わせる練習をしましょう。")
+        else:
+            st.success(f"・**📐 算数（正答率 {int(m_ok/m_tot*100)}%）：** 安定した計算力です！この調子でスピードを保ちつつ、総合テストでも満点を狙いましょう。")
+
+        # 国語診断
+        if j_tot == 0:
+            st.write("・**✍️ 国語：** 語彙クイズが未挑戦です。四字熟語・慣用句は知っていれば数秒で得点できる「貯金箱」なので毎日5問進めましょう。")
+        elif (j_ok / j_tot) < 0.7:
+            st.warning(f"・**✍️ 国語（正答率 {int(j_ok/j_tot*100)}%）：** 語彙の知識に少し穴があります。間違えた四字熟語やことわざは、意味とセットで声に出して覚えましょう。")
+        else:
+            st.success(f"・**✍️ 国語（正答率 {int(j_ok/j_tot*100)}%）：** 語彙力がしっかり身についています。次は「100字作文」で90〜100字に収める練習を重ねましょう。")
+
+        # 理科・社会診断（2科目50分＝1科目25分のスピード判定）
+        for name, tot, ok, avg_t in [("🔬 理科", s_tot, s_ok, sci_avg), ("🌍 社会", c_tot, c_ok, soc_avg)]:
+            if tot == 0:
+                st.write(f"・**{name}：** まだ演習記録がありません。2科目50分のスピード勝負に慣れるため、まずは5問挑戦しましょう。")
+            else:
+                rate = int(ok / tot * 100)
+                if rate >= 80 and (avg_t is not None and avg_t <= 10.0):
+                    st.success(f"・**{name}（正答率 {rate}% ／ 平均 {avg_t}秒）：** 知識の正確さも反射スピードも本番合格レベルです！")
+                elif rate >= 80:
+                    st.info(f"・**{name}（正答率 {rate}% ／ 平均 {avg_t}秒）：** 正確さは十分ですが、本番は2科目50分の時間勝負です。問題文を見たら10秒以内に答えが出るまで反復しましょう。")
+                else:
+                    st.warning(f"・**{name}（正答率 {rate}%）：** 基本用語と計算の定着が最優先です。解説を読んで「なぜそうなるか」を整理してから次の問題へ進みましょう。")
+
+    # 総合テスト履歴がある場合の表示
+    if st.session_state.exam_history:
+        st.divider()
+        st.subheader("⏱️ 2. 4科目総合テスト（10分）の成長記録")
+        for idx_h, rec in enumerate(reversed(st.session_state.exam_history), start=1):
+            st.write(f"・直近 #{idx_h}：**{rec['score']} / {rec['total']} 問正解**（タイム：{rec['time_str']} ／ 判定：{rec['rank']}）")
+
+    # 3. AIご意見番への直接相談コーナー
+    st.divider()
+    st.subheader("🤖 3. AIご意見番に勉強の悩みを直接相談する")
+    st.caption("Gemini APIキー（無料）を入力すると、あなたの現在の成績データを踏まえたうえで、AIプロ講師が個別に作戦を立ててくれます。")
+    coach_api_key = st.text_input("Gemini APIキー（AIza...）を入力：", type="password", key="coach_gemini_key")
+    user_question = st.text_area(
+        "ご意見番に聞きたいこと（例：算数の逆算でよく間違えます。どう練習すればいい？／残り期間の4科目の時間配分を教えて）：",
+        height=100
+    )
+
+    if st.button("ご意見番に作戦を聞く", type="primary"):
+        if not coach_api_key.strip():
+            st.warning("AIご意見番に質問するには、上の枠に Gemini APIキーを入力してください（国語ページのAPIキーと同じものが使えます）。")
+        elif not user_question.strip():
+            st.warning("質問内容を入力してください。")
+        else:
+            with st.spinner("ご意見番があなたの成績データを見ながら作戦を考えています..."):
+                try:
+                    stats_context = f"""
+【生徒の現在の演習データ】
+・算数：{m_ok}/{m_tot}問正解
+・国語語彙：{j_ok}/{j_tot}問正解
+・理科：{s_ok}/{s_tot}問正解
+・社会：{c_ok}/{c_tot}問正解
+・目標校：昭和女子大学附属昭和中学校（算50分・国50分・理社合わせて50分、国語に100字作文あり）
+"""
+                    full_prompt = f"""
+あなたは昭和女子大学附属昭和中学校の受験指導に精通した、頼れる「受験のプロ・ご意見番」です。
+小学生の受験生に対して、少し熱血で頼もしく、具体的で実践しやすいアドバイスをしてください。
+
+{stats_context}
+
+【受験生からの質問】
+{user_question.strip()}
+"""
+                    reply = ask_gemini_api(coach_api_key, full_prompt)
+                    st.info("🎓 **ご意見番からの回答**")
+                    st.markdown(reply)
+                except Exception as e:
+                    st.error(f"通信エラーが発生しました（APIキーを確認してください）：{e}")
 
 # ==========================================
 # 5. 4科目総合テスト（10分実力診断）
@@ -203,21 +338,17 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
 
     def build_exam_questions():
         exam_list = []
-        # 算数3問
         for _ in range(3):
             q_txt, a_txt, exp_txt = gen_math_item("全ジャンルミックス")
             exam_list.append({"subj": "📐 算数", "q": q_txt, "a": a_txt, "exp": exp_txt})
-        # 国語3問
         jp_picks = random.sample(st.session_state.jp_pool, min(3, len(st.session_state.jp_pool)))
         for item in jp_picks:
             exam_list.append({"subj": "✍️ 国語", "q": item["q"], "a": item["a"], "exp": item["exp"]})
-        # 理科3問（2問一問一答＋1問計算）
         sci_picks = random.sample(st.session_state.sci_pool, min(2, len(st.session_state.sci_pool)))
         for item in sci_picks:
             exam_list.append({"subj": "🔬 理科", "q": item["q"], "a": item["a"], "exp": item["exp"]})
         sci_c = gen_sci_calc()
         exam_list.append({"subj": "🔬 理科", "q": sci_c["q"], "a": sci_c["a"], "exp": sci_c["exp"]})
-        # 社会3問（2問一問一答＋1問計算）
         soc_picks = random.sample(st.session_state.soc_pool, min(2, len(st.session_state.soc_pool)))
         for item in soc_picks:
             exam_list.append({"subj": "🌍 社会", "q": item["q"], "a": item["a"], "exp": item["exp"]})
@@ -234,8 +365,8 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
         st.session_state.exam_start_time = 0.0
         st.session_state.exam_end_time = 0.0
         st.session_state.exam_run_id = 0
+        st.session_state.exam_saved = False
 
-    # テスト開始前の画面
     if not st.session_state.exam_active and not st.session_state.exam_finished:
         st.info("準備ができたら下のボタンを押してください。押した瞬間から10分間のタイマーがスタートします！")
         if st.button("🚀 4科目総合テストを開始する（10分タイマー開始）", type="primary", use_container_width=True):
@@ -245,10 +376,10 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
             st.session_state.exam_start_time = time.time()
             st.session_state.exam_active = True
             st.session_state.exam_finished = False
+            st.session_state.exam_saved = False
             st.session_state.exam_run_id += 1
             st.rerun()
 
-    # テスト実施中の画面
     elif st.session_state.exam_active:
         idx = st.session_state.exam_idx
         total_q = len(st.session_state.exam_questions)
@@ -289,11 +420,11 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
                     st.session_state.exam_end_time = time.time()
                 st.rerun()
 
-    # テスト終了後の採点・結果画面
     elif st.session_state.exam_finished:
         total_sec = round(st.session_state.exam_end_time - st.session_state.exam_start_time, 1)
         f_min = int(total_sec // 60)
         f_sec = round(total_sec % 60, 1)
+        time_str = f"{f_min}分 {f_sec}秒"
 
         questions = st.session_state.exam_questions
         answers = st.session_state.exam_answers
@@ -313,11 +444,21 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
                 subj_stats[s]["ok"] += 1
                 total_ok += 1
 
+        rank = "S（合格圏バッチリ！）" if total_ok >= 10 and total_sec <= 600 else ("A（あと少しで満点レベル！）" if total_ok >= 8 else "B（間違えた単元を復習しよう！）")
+
+        if not st.session_state.exam_saved:
+            st.session_state.exam_history.append({
+                "score": total_ok,
+                "total": len(questions),
+                "time_str": time_str,
+                "rank": rank
+            })
+            st.session_state.exam_saved = True
+
         st.subheader("🎉 4科目総合テスト 結果発表")
         c1, c2, c3 = st.columns(3)
         c1.metric("総合得点", f"{total_ok} ／ {len(questions)} 問正解", f"正答率 {int(total_ok / len(questions) * 100)}%")
-        c2.metric("かかった時間", f"{f_min}分 {f_sec}秒", "10分以内クリア！" if total_sec <= 600 else "10分オーバー", delta_color="normal" if total_sec <= 600 else "inverse")
-        rank = "S（合格圏バッチリ！）" if total_ok >= 10 and total_sec <= 600 else ("A（あと少しで満点レベル！）" if total_ok >= 8 else "B（間違えた単元を復習しよう！）")
+        c2.metric("かかった時間", time_str, "10分以内クリア！" if total_sec <= 600 else "10分オーバー", delta_color="normal" if total_sec <= 600 else "inverse")
         c3.metric("総合判定", rank)
 
         st.divider()
@@ -344,6 +485,7 @@ elif menu == "⏱️ 5. 4科目総合テスト（10分）":
             st.session_state.exam_start_time = time.time()
             st.session_state.exam_active = True
             st.session_state.exam_finished = False
+            st.session_state.exam_saved = False
             st.session_state.exam_run_id += 1
             st.rerun()
 
@@ -465,7 +607,22 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
                 if api_key.strip():
                     with st.spinner("AIの先生が作文を読んで添削しています..."):
                         try:
-                            ai_feedback = ask_gemini_essay(api_key, selected_theme, trimmed)
+                            prompt_essay = f"""
+あなたは中学受験の国語専門の優しい先生です。小学6年生の受験生が書いた「100字作文」を添削してください。
+
+【お題】
+{selected_theme}
+
+【生徒の作文（{len(trimmed)}文字）】
+{trimmed}
+
+以下の4つの項目で、小学生にもわかりやすく丁寧にアドバイスをしてください。
+1. **総合評価（100点満点中 何点か）**：一言でほめるポイントも添えてください。
+2. **良かった点**：お題への答え方や表現で良いところを1〜2つ。
+3. **改善アドバイス**：文字数（90〜100字が理想）や、理由・具体例の書き方で直すとさらに良くなる点。
+4. **お手本（リライト例）**：生徒の元の文章の良さを活かしつつ、90〜100字に整えた模範解答例を1つ（文字数も明記）。
+"""
+                            ai_feedback = ask_gemini_api(api_key, prompt_essay)
                             st.info("🤖 **AIの先生からのくわしい添削アドバイス**")
                             st.markdown(ai_feedback)
                         except Exception as e:
@@ -522,7 +679,7 @@ elif menu == "✍️ 2. 国語（100字作文・語彙）":
 # ==========================================
 # 理科・社会 共通のクイズ表示関数
 # ==========================================
-def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc_func):
+def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, times_key, calc_func):
     st.title(title_str)
     sub_mode = st.selectbox("◆ 出題パターン（小目次）を選択：", ["用語＋計算ミックス", "用語一問一答のみ", "計算問題のみ（無限生成）"], key=f"{key_prefix}_sub")
 
@@ -558,6 +715,7 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
         if sub:
             sec = round(time.time() - st.session_state[time_state_key], 1)
             st.session_state[total_key] += 1
+            st.session_state[times_key].append(sec)
             if ans_input.strip() == current_item["a"]:
                 st.session_state[score_key] += 1
                 spd = "10秒以内クリア！" if sec <= 10.0 else "次は10秒以内を目指そう！"
@@ -588,10 +746,10 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
 # 3. 理科ページ
 # ==========================================
 if menu == "🔬 3. 理科（一問一答・計算）":
-    render_quiz_page("sci", "🔬 3. 理科（一問一答・計算）", "sci_pool", "sci_score", "sci_total", gen_sci_calc)
+    render_quiz_page("sci", "🔬 3. 理科（一問一答・計算）", "sci_pool", "sci_score", "sci_total", "sci_times", gen_sci_calc)
 
 # ==========================================
 # 4. 社会ページ
 # ==========================================
 elif menu == "🌍 4. 社会（一問一答・計算）":
-    render_quiz_page("soc", "🌍 4. 社会（一問一答・計算）", "soc_pool", "soc_score", "soc_total", gen_soc_calc)
+    render_quiz_page("soc", "🌍 4. 社会（一問一答・計算）", "soc_pool", "soc_score", "soc_total", "soc_times", gen_soc_calc)
