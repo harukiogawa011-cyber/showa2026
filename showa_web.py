@@ -63,6 +63,55 @@ if "soc_pool" not in st.session_state:
     st.session_state.soc_q_id = 0
 
 # ==========================================
+# 問題生成ヘルパー関数
+# ==========================================
+def gen_math_item(selected_sub="全ジャンルミックス"):
+    if selected_sub == "逆算（基本・カッコ付き）":
+        mode = random.choice(["gyakusan1", "gyakusan2"])
+    elif selected_sub == "速さ・割合の文章題":
+        mode = random.choice(["speed", "percent"])
+    else:
+        mode = random.choice(["gyakusan1", "gyakusan2", "speed", "percent"])
+
+    if mode == "gyakusan1":
+        x, a, b = random.randint(3, 18), random.randint(2, 9), random.randint(4, 25)
+        total = a * x + b
+        return f"【逆算】 {a} × □ ＋ {b} ＝ {total} のとき、□に入る数は？（半角数字）", str(x), f"({total} － {b}) ÷ {a} ＝ {x}"
+    elif mode == "gyakusan2":
+        x, a, b, c = random.randint(3, 15), random.randint(2, 8), random.randint(3, 15), random.randint(2, 10)
+        total = a * (x + b) - c
+        return f"【応用逆算】 {a} × (□ ＋ {b}) － {c} ＝ {total} のとき、□に入る数は？（半角数字）", str(x), f"({total} ＋ {c}) ÷ {a} － {b} ＝ {x}"
+    elif mode == "speed":
+        spd = random.choice([40, 50, 60, 70, 80])
+        hr = random.randint(2, 6)
+        return f"【速さ】時速 {spd} kmで走る車が {spd * hr} km進むのに何時間かかりますか？（半角数字）", str(hr), f"{spd * hr} ÷ {spd} ＝ {hr} 時間"
+    else:
+        base = random.choice([200, 400, 500, 800, 1000, 2000])
+        rate = random.choice([10, 20, 25, 30, 40])
+        ans = int(base * rate / 100)
+        return f"【割合】定価 {base} 円の品物の {rate}％ 引きの「値引き額」は何円ですか？（半角数字）", str(ans), f"{base} × {rate/100} ＝ {ans} 円"
+
+def gen_sci_calc():
+    w1 = random.choice([10, 20, 30, 40])
+    d1 = random.randint(2, 6)
+    d2 = random.choice([2, 5, 10])
+    w2 = int((w1 * d1) / d2)
+    return {
+        "q": f"【てこの計算】支点から左に {d1}cm に {w1}g のおもりをつるしました。右に {d2}cm につるしてつり合わせるには何g？（半角数字）",
+        "a": str(w2),
+        "exp": f"({w1} × {d1}) ÷ {d2} ＝ {w2}g です。"
+    }
+
+def gen_soc_calc():
+    lon = random.choice([15, 30, 45, 60, 75, 90, 120, 135])
+    diff = int(lon / 15)
+    return {
+        "q": f"【時差の計算】日本の標準時子午線（東経135度）と、経度が {lon} 度ちがう都市との時差は何時間？（半角数字）",
+        "a": str(diff),
+        "exp": f"1時間に15度回転するため、{lon} ÷ 15 ＝ {diff}時間です。"
+    }
+
+# ==========================================
 # AI添削用関数（Gemini API呼び出し）
 # ==========================================
 def ask_gemini_essay(api_key, theme, essay_text):
@@ -107,6 +156,7 @@ with st.sidebar:
         "ページを選んでください：",
         [
             "🏠 0. トップ・学習の記録",
+            "⏱️ 5. 4科目総合テスト（10分）",
             "📐 1. 算数（計算・文章題）",
             "✍️ 2. 国語（100字作文・語彙）",
             "🔬 3. 理科（一問一答・計算）",
@@ -126,7 +176,7 @@ with st.sidebar:
 # ==========================================
 if menu == "🏠 0. トップ・学習の記録":
     st.title("🌸 昭和女子大学附属昭和中学校 4教科対策サイト")
-    st.write("左側の **「📚 学習目次」** から、勉強したい教科を選んでスタートしよう！")
+    st.write("左側の **「📚 学習目次」** から、勉強したい教科や「⏱️ 4科目総合テスト（10分）」を選んでスタートしよう！")
     st.divider()
 
     col1, col2, col3, col4 = st.columns(4)
@@ -137,11 +187,165 @@ if menu == "🏠 0. トップ・学習の記録":
 
     st.subheader("📖 各教科の対策ガイド")
     st.markdown("""
+    * **⏱️ 4科目総合テスト（10分）：** 算数3問・国語3問・理科3問・社会3問（計12問）を10分以内で解く実力診断テストです。
     * **1. 算数（50分・100点）：** 前半の計算・逆算をミスなく素早く解くことが最優先です。
     * **2. 国語（50分・100点）：** 読解と語彙（四字熟語・慣用句・ことわざ）に加え、自分の経験や考えを書く「100字作文」が重要です。
     * **3. 理科（2科目50分・50点）：** 実験の条件整理や基本用語を1問10秒以内で引き出せるようにします。
     * **4. 社会（2科目50分・50点）：** 地理・歴史・公民のつながりと、資料・計算問題をテンポよく解きます。
     """)
+
+# ==========================================
+# 5. 4科目総合テスト（10分実力診断）
+# ==========================================
+elif menu == "⏱️ 5. 4科目総合テスト（10分）":
+    st.title("⏱️ 4科目総合テスト（全12問・制限時間10分）")
+    st.write("算数3問・国語3問・理科3問・社会3問の合計12問を、**目標10分（600秒）以内**で解き切る総合ミニ模試です。")
+
+    def build_exam_questions():
+        exam_list = []
+        # 算数3問
+        for _ in range(3):
+            q_txt, a_txt, exp_txt = gen_math_item("全ジャンルミックス")
+            exam_list.append({"subj": "📐 算数", "q": q_txt, "a": a_txt, "exp": exp_txt})
+        # 国語3問
+        jp_picks = random.sample(st.session_state.jp_pool, min(3, len(st.session_state.jp_pool)))
+        for item in jp_picks:
+            exam_list.append({"subj": "✍️ 国語", "q": item["q"], "a": item["a"], "exp": item["exp"]})
+        # 理科3問（2問一問一答＋1問計算）
+        sci_picks = random.sample(st.session_state.sci_pool, min(2, len(st.session_state.sci_pool)))
+        for item in sci_picks:
+            exam_list.append({"subj": "🔬 理科", "q": item["q"], "a": item["a"], "exp": item["exp"]})
+        sci_c = gen_sci_calc()
+        exam_list.append({"subj": "🔬 理科", "q": sci_c["q"], "a": sci_c["a"], "exp": sci_c["exp"]})
+        # 社会3問（2問一問一答＋1問計算）
+        soc_picks = random.sample(st.session_state.soc_pool, min(2, len(st.session_state.soc_pool)))
+        for item in soc_picks:
+            exam_list.append({"subj": "🌍 社会", "q": item["q"], "a": item["a"], "exp": item["exp"]})
+        soc_c = gen_soc_calc()
+        exam_list.append({"subj": "🌍 社会", "q": soc_c["q"], "a": soc_c["a"], "exp": soc_c["exp"]})
+        return exam_list
+
+    if "exam_active" not in st.session_state:
+        st.session_state.exam_active = False
+        st.session_state.exam_finished = False
+        st.session_state.exam_questions = []
+        st.session_state.exam_answers = []
+        st.session_state.exam_idx = 0
+        st.session_state.exam_start_time = 0.0
+        st.session_state.exam_end_time = 0.0
+        st.session_state.exam_run_id = 0
+
+    # テスト開始前の画面
+    if not st.session_state.exam_active and not st.session_state.exam_finished:
+        st.info("準備ができたら下のボタンを押してください。押した瞬間から10分間のタイマーがスタートします！")
+        if st.button("🚀 4科目総合テストを開始する（10分タイマー開始）", type="primary", use_container_width=True):
+            st.session_state.exam_questions = build_exam_questions()
+            st.session_state.exam_answers = []
+            st.session_state.exam_idx = 0
+            st.session_state.exam_start_time = time.time()
+            st.session_state.exam_active = True
+            st.session_state.exam_finished = False
+            st.session_state.exam_run_id += 1
+            st.rerun()
+
+    # テスト実施中の画面
+    elif st.session_state.exam_active:
+        idx = st.session_state.exam_idx
+        total_q = len(st.session_state.exam_questions)
+        elapsed = int(time.time() - st.session_state.exam_start_time)
+        rem = max(0, 600 - elapsed)
+        rem_min, rem_sec = divmod(rem, 60)
+        el_min, el_sec = divmod(elapsed, 60)
+
+        col_t1, col_t2, col_t3 = st.columns(3)
+        col_t1.metric("進行状況", f"第 {idx + 1} 問 ／ 全 {total_q} 問")
+        col_t2.metric("経過時間", f"{el_min}分 {el_sec:02d}秒")
+        if rem > 0:
+            col_t3.metric("10分までの残り目安", f"あと {rem_min}分 {rem_sec:02d}秒")
+        else:
+            col_t3.metric("10分までの残り目安", "10分経過！（最後まで解き切ろう）", delta_color="inverse")
+
+        st.progress((idx) / total_q)
+
+        q_obj = st.session_state.exam_questions[idx]
+        st.subheader(f"問題 {idx + 1} 【{q_obj['subj']}】")
+        st.info(q_obj["q"])
+
+        form_key = f"exam_form_{st.session_state.exam_run_id}_{idx}"
+        input_key = f"exam_in_{st.session_state.exam_run_id}_{idx}"
+
+        with st.form(form_key):
+            user_ans = st.text_input("答えを入力して次へ進んでください：", value="", key=input_key)
+            btn_label = "次の問題へ ➡" if idx < total_q - 1 else "🏁 回答を完了して採点する"
+            next_q_btn = st.form_submit_button(btn_label, type="primary", use_container_width=True)
+
+            if next_q_btn:
+                st.session_state.exam_answers.append(user_ans.strip())
+                if idx + 1 < total_q:
+                    st.session_state.exam_idx += 1
+                else:
+                    st.session_state.exam_active = False
+                    st.session_state.exam_finished = True
+                    st.session_state.exam_end_time = time.time()
+                st.rerun()
+
+    # テスト終了後の採点・結果画面
+    elif st.session_state.exam_finished:
+        total_sec = round(st.session_state.exam_end_time - st.session_state.exam_start_time, 1)
+        f_min = int(total_sec // 60)
+        f_sec = round(total_sec % 60, 1)
+
+        questions = st.session_state.exam_questions
+        answers = st.session_state.exam_answers
+
+        subj_stats = {
+            "📐 算数": {"ok": 0, "all": 0},
+            "✍️ 国語": {"ok": 0, "all": 0},
+            "🔬 理科": {"ok": 0, "all": 0},
+            "🌍 社会": {"ok": 0, "all": 0}
+        }
+        total_ok = 0
+
+        for q_obj, u_ans in zip(questions, answers):
+            s = q_obj["subj"]
+            subj_stats[s]["all"] += 1
+            if u_ans == q_obj["a"]:
+                subj_stats[s]["ok"] += 1
+                total_ok += 1
+
+        st.subheader("🎉 4科目総合テスト 結果発表")
+        c1, c2, c3 = st.columns(3)
+        c1.metric("総合得点", f"{total_ok} ／ {len(questions)} 問正解", f"正答率 {int(total_ok / len(questions) * 100)}%")
+        c2.metric("かかった時間", f"{f_min}分 {f_sec}秒", "10分以内クリア！" if total_sec <= 600 else "10分オーバー", delta_color="normal" if total_sec <= 600 else "inverse")
+        rank = "S（合格圏バッチリ！）" if total_ok >= 10 and total_sec <= 600 else ("A（あと少しで満点レベル！）" if total_ok >= 8 else "B（間違えた単元を復習しよう！）")
+        c3.metric("総合判定", rank)
+
+        st.divider()
+        st.markdown("### 📊 教科別の成績")
+        sc1, sc2, sc3, sc4 = st.columns(4)
+        sc1.metric("📐 算数", f"{subj_stats['📐 算数']['ok']} / 3 問")
+        sc2.metric("✍️ 国語", f"{subj_stats['✍️ 国語']['ok']} / 3 問")
+        sc3.metric("🔬 理科", f"{subj_stats['🔬 理科']['ok']} / 3 問")
+        sc4.metric("🌍 社会", f"{subj_stats['🌍 社会']['ok']} / 3 問")
+
+        st.divider()
+        st.markdown("### 📝 全12問のふりかえり・解説")
+        for i, (q_obj, u_ans) in enumerate(zip(questions, answers), start=1):
+            is_correct = (u_ans == q_obj["a"])
+            mark = "⭕" if is_correct else "❌"
+            with st.expander(f"{mark} 第{i}問 【{q_obj['subj']}】 あなたの答え：{u_ans or '（未回答）'} ／ 正解：{q_obj['a']}", expanded=not is_correct):
+                st.write(f"**問題：** {q_obj['q']}")
+                st.write(f"**解説：** {q_obj['exp']}")
+
+        if st.button("🔄 新しい問題でもう一度挑戦する", type="primary", use_container_width=True):
+            st.session_state.exam_questions = build_exam_questions()
+            st.session_state.exam_answers = []
+            st.session_state.exam_idx = 0
+            st.session_state.exam_start_time = time.time()
+            st.session_state.exam_active = True
+            st.session_state.exam_finished = False
+            st.session_state.exam_run_id += 1
+            st.rerun()
 
 # ==========================================
 # 1. 算数ページ
@@ -151,34 +355,9 @@ elif menu == "📐 1. 算数（計算・文章題）":
 
     sub_math = st.selectbox("◆ 練習する単元（小目次）を選択：", ["全ジャンルミックス", "逆算（基本・カッコ付き）", "速さ・割合の文章題"])
 
-    def make_math_q(selected_sub):
-        if selected_sub == "逆算（基本・カッコ付き）":
-            mode = random.choice(["gyakusan1", "gyakusan2"])
-        elif selected_sub == "速さ・割合の文章題":
-            mode = random.choice(["speed", "percent"])
-        else:
-            mode = random.choice(["gyakusan1", "gyakusan2", "speed", "percent"])
-
-        if mode == "gyakusan1":
-            x, a, b = random.randint(3, 18), random.randint(2, 9), random.randint(4, 25)
-            total = a * x + b
-            return f"【逆算】 {a} × □ ＋ {b} ＝ {total} のとき、□に入る数は？", x, f"({total} － {b}) ÷ {a} ＝ {x}"
-        elif mode == "gyakusan2":
-            x, a, b, c = random.randint(3, 15), random.randint(2, 8), random.randint(3, 15), random.randint(2, 10)
-            total = a * (x + b) - c
-            return f"【応用逆算】 {a} × (□ ＋ {b}) － {c} ＝ {total} のとき、□に入る数は？", x, f"({total} ＋ {c}) ÷ {a} － {b} ＝ {x}"
-        elif mode == "speed":
-            spd = random.choice([40, 50, 60, 70, 80])
-            hr = random.randint(2, 6)
-            return f"【速さ】時速 {spd} kmで走る車が {spd * hr} km進むのに何時間かかりますか？", hr, f"{spd * hr} ÷ {spd} ＝ {hr} 時間"
-        else:
-            base = random.choice([200, 400, 500, 800, 1000, 2000])
-            rate = random.choice([10, 20, 25, 30, 40])
-            ans = int(base * rate / 100)
-            return f"【割合】定価 {base} 円の品物の {rate}％ 引きの「値引き額」は何円ですか？", ans, f"{base} × {rate/100} ＝ {ans} 円"
-
     if "math_q" not in st.session_state:
-        st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = make_math_q(sub_math)
+        q_t, a_t, e_t = gen_math_item(sub_math)
+        st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = q_t, int(a_t), e_t
 
     st.info(st.session_state.math_q)
 
@@ -201,7 +380,8 @@ elif menu == "📐 1. 算数（計算・文章題）":
 
         if next_btn:
             st.session_state.math_q_id += 1
-            st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = make_math_q(sub_math)
+            q_t, a_t, e_t = gen_math_item(sub_math)
+            st.session_state.math_q, st.session_state.math_ans, st.session_state.math_exp = q_t, int(a_t), e_t
             st.rerun()
 
 # ==========================================
@@ -408,28 +588,10 @@ def render_quiz_page(key_prefix, title_str, pool_key, score_key, total_key, calc
 # 3. 理科ページ
 # ==========================================
 if menu == "🔬 3. 理科（一問一答・計算）":
-    def gen_sci_calc():
-        w1 = random.choice([10, 20, 30, 40])
-        d1 = random.randint(2, 6)
-        d2 = random.choice([2, 5, 10])
-        w2 = int((w1 * d1) / d2)
-        return {
-            "q": f"【てこの計算】支点から左に {d1}cm に {w1}g のおもりをつるしました。右に {d2}cm につるしてつり合わせるには何g？（数字のみ）",
-            "a": str(w2),
-            "exp": f"({w1} × {d1}) ÷ {d2} ＝ {w2}g です。"
-        }
     render_quiz_page("sci", "🔬 3. 理科（一問一答・計算）", "sci_pool", "sci_score", "sci_total", gen_sci_calc)
 
 # ==========================================
 # 4. 社会ページ
 # ==========================================
 elif menu == "🌍 4. 社会（一問一答・計算）":
-    def gen_soc_calc():
-        lon = random.choice([15, 30, 45, 60, 75, 90, 120, 135])
-        diff = int(lon / 15)
-        return {
-            "q": f"【時差の計算】日本の標準時子午線（東経135度）と、経度が {lon} 度ちがう都市との時差は何時間？（数字のみ）",
-            "a": str(diff),
-            "exp": f"1時間に15度回転するため、{lon} ÷ 15 ＝ {diff}時間です。"
-        }
     render_quiz_page("soc", "🌍 4. 社会（一問一答・計算）", "soc_pool", "soc_score", "soc_total", gen_soc_calc)
