@@ -1,6 +1,8 @@
 import streamlit as st
 import random
 import time
+import urllib.request
+import json
 
 # ページ設定
 st.set_page_config(
@@ -13,6 +15,24 @@ st.set_page_config(
 if "math_score" not in st.session_state:
     st.session_state.math_score = 0
     st.session_state.math_total = 0
+
+if "jp_pool" not in st.session_state:
+    st.session_state.jp_pool = [
+        {"q": "【四字熟語】他人の意見や周りの状況にすぐ流され、自分の考えがないこと。（漢字4文字）", "a": "付和雷同", "exp": "「付和」は人の意見にすぐ賛成すること、「雷同」は雷が鳴ると万物が響き合うように同調することです。"},
+        {"q": "【四字熟語】自分の言ったことと、実際の行動がぴったり一致していること。（漢字4文字）", "a": "言行一致", "exp": "口で言ったことと行動が矛盾しない、誠実な様子を表します。"},
+        {"q": "【四字熟語】おたがいに励まし合い、競争しながら共に向上していくこと。（漢字4文字）", "a": "切磋琢磨", "exp": "玉や石を切ったりみがいたりするように、仲間と努力し合う意味です。"},
+        {"q": "【四字熟語】最初は勢いがよいが、終わりになるにつれて勢いが衰えてしまうこと。（漢字4文字）", "a": "竜頭蛇尾", "exp": "頭は竜のように立派なのに、しっぽは蛇のように細いことから来ています。"},
+        {"q": "【慣用句】これまでの努力や苦労がむだになってしまうこと。「〇〇の泡（あわ）」の〇〇に入る漢字1文字は？", "a": "水", "exp": "「水の泡（みずのあわ）」＝努力がむだになり、消えてしまうこと。"},
+        {"q": "【慣用句】思いがけない出来事に非常に驚くこと。「〇〇を抜かす」の〇〇に入る漢字1文字は？", "a": "腰", "exp": "「腰を抜かす」＝あまりに驚いて立ち上がれなくなるほどの様子を表します。"},
+        {"q": "【慣用句】物事の大切な急所や核心をズバリと突くこと。「〇〇を射る（いる）」の〇〇に入る漢字2文字は？", "a": "正鵠", "exp": "「正鵠を射る（せいこくをいる）」と読みます。弓の的の中心を射抜くことが由来です。"},
+        {"q": "【ことわざ】失敗を恐れずに、まず思い切ってやってみること。「〇〇より産むが易し」の〇〇に入る漢字1文字は？", "a": "案", "exp": "「案ずるより産むが易し」＝始める前はあれこれ心配するが、実際にやってみると意外に簡単だという意味です。"},
+        {"q": "【ことわざ】どんなに上手な人でも、ときには失敗することがある。「〇〇も木から落ちる」の〇〇に入るカタカナ2文字は？", "a": "サル", "exp": "「サルも木から落ちる」＝木登りが得意なサルでも落ちることがある、という意味です。"},
+        {"q": "【ことわざ】急いで物事をしようとすると、かえって失敗して時間がかかること。「急がば〇〇」の〇〇に入る言葉は？（ひらがな3文字）", "a": "まわれ", "exp": "「急がば回れ」＝危険な近道よりも、安全な遠回りをした方が結局は早く着くという教えです。"},
+        {"q": "【ことわざ】少しの利益を得ようとして、かえって大きな損をすること。「〇〇ほしさに肉を切る」の〇〇に入る漢字1文字は？", "a": "皮", "exp": "「皮ほしさに肉を切る」＝目先の小さな欲にとらわれて大切なものを失うたとえです。"},
+        {"q": "【四字熟語】一人の力ではどうにもならず、孤立して助けがない状態。（漢字4文字）", "a": "孤立無援", "exp": "仲間が離れて一人ぼっちになり、助けてくれる人がいない様子です。"}
+    ]
+    st.session_state.jp_score = 0
+    st.session_state.jp_total = 0
 
 if "sci_pool" not in st.session_state:
     st.session_state.sci_pool = [
@@ -39,6 +59,39 @@ if "soc_pool" not in st.session_state:
     st.session_state.soc_total = 0
 
 # ==========================================
+# AI添削用関数（Gemini API呼び出し）
+# ==========================================
+def ask_gemini_essay(api_key, theme, essay_text):
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key.strip()}"
+    prompt = f"""
+あなたは中学受験の国語専門の優しい先生です。小学6年生の受験生が書いた「100字作文」を添削してください。
+
+【お題】
+{theme}
+
+【生徒の作文（{len(essay_text)}文字）】
+{essay_text}
+
+以下の4つの項目で、小学生にもわかりやすく丁寧にアドバイスをしてください。
+1. **総合評価（100点満点中 何点か）**：一言でほめるポイントも添えてください。
+2. **良かった点**：お題への答え方や表現で良いところを1〜2つ。
+3. **改善アドバイス**：文字数（90〜100字が理想）や、理由・具体例の書き方で直すとさらに良くなる点。
+4. **お手本（リライト例）**：生徒の元の文章の良さを活かしつつ、90〜100字に整えた模範解答例を1つ（文字数も明記）。
+"""
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}]
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=20) as res:
+        result = json.loads(res.read().decode("utf-8"))
+        return result["candidates"][0]["content"]["parts"][0]["text"]
+
+# ==========================================
 # 左側サイドバー（目次・ナビゲーション）
 # ==========================================
 with st.sidebar:
@@ -51,7 +104,7 @@ with st.sidebar:
         [
             "🏠 0. トップ・学習の記録",
             "📐 1. 算数（計算・文章題）",
-            "✍️ 2. 国語（100字作文）",
+            "✍️ 2. 国語（100字作文・語彙）",
             "🔬 3. 理科（一問一答・計算）",
             "🌍 4. 社会（一問一答・計算）"
         ]
@@ -60,6 +113,7 @@ with st.sidebar:
     st.divider()
     st.markdown("**📊 現在の成績サマリー**")
     st.write(f"・算数：{st.session_state.math_score} / {st.session_state.math_total} 問")
+    st.write(f"・国語語彙：{st.session_state.jp_score} / {st.session_state.jp_total} 問")
     st.write(f"・理科：{st.session_state.sci_score} / {st.session_state.sci_total} 問")
     st.write(f"・社会：{st.session_state.soc_score} / {st.session_state.soc_total} 問")
 
@@ -71,15 +125,16 @@ if menu == "🏠 0. トップ・学習の記録":
     st.write("左側の **「📚 学習目次」** から、勉強したい教科を選んでスタートしよう！")
     st.divider()
 
-    col1, col2, col3 = st.columns(3)
-    col1.metric("📐 算数の正解数", f"{st.session_state.math_score} 問", f"全 {st.session_state.math_total} 問挑戦")
-    col2.metric("🔬 理科の正解数", f"{st.session_state.sci_score} 問", f"全 {st.session_state.sci_total} 問挑戦")
-    col3.metric("🌍 社会の正解数", f"{st.session_state.soc_score} 問", f"全 {st.session_state.soc_total} 問挑戦")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("📐 算数", f"{st.session_state.math_score} 問正解", f"全 {st.session_state.math_total} 問")
+    col2.metric("✍️ 国語（語彙）", f"{st.session_state.jp_score} 問正解", f"全 {st.session_state.jp_total} 問")
+    col3.metric("🔬 理科", f"{st.session_state.sci_score} 問正解", f"全 {st.session_state.sci_total} 問")
+    col4.metric("🌍 社会", f"{st.session_state.soc_score} 問正解", f"全 {st.session_state.soc_total} 問")
 
     st.subheader("📖 各教科の対策ガイド")
     st.markdown("""
     * **1. 算数（50分・100点）：** 前半の計算・逆算をミスなく素早く解くことが最優先です。
-    * **2. 国語（50分・100点）：** 読解と知識に加え、自分の経験や考えを書く「100字作文」が重要です。
+    * **2. 国語（50分・100点）：** 読解と語彙（四字熟語・慣用句・ことわざ）に加え、自分の経験や考えを書く「100字作文」が重要です。
     * **3. 理科（2科目50分・50点）：** 実験の条件整理や基本用語を1問10秒以内で引き出せるようにします。
     * **4. 社会（2科目50分・50点）：** 地理・歴史・公民のつながりと、資料・計算問題をテンポよく解きます。
     """)
@@ -142,46 +197,144 @@ elif menu == "📐 1. 算数（計算・文章題）":
             st.rerun()
 
 # ==========================================
-# 2. 国語ページ
+# 2. 国語ページ（100字作文AI添削 ＋ 四字熟語・慣用句・ことわざ）
 # ==========================================
-elif menu == "✍️ 2. 国語（100字作文）":
-    st.title("✍️ 2. 国語（100字作文セルフチェッカー）")
-    themes = [
-        "最近「努力してよかった」と感じた出来事を、理由も含めて100字以内で書きなさい。",
-        "「約束を守ること」がなぜ大切なのか、あなたの考えを100字以内で書きなさい。",
-        "周りの人と協力して何かを成し遂げた経験を、学んだことと共に100字以内で書きなさい。",
-        "あなたが大切にしている言葉やモットーについて、理由も含めて100字以内で書きなさい。"
-    ]
-    selected_theme = st.selectbox("◆ 練習するお題を選んでください：", themes)
-    essay = st.text_area("ここに作文を入力してください（句読点も1文字に数えます）：", height=130)
+elif menu == "✍️ 2. 国語（100字作文・語彙）":
+    st.title("✍️ 2. 国語（100字作文AI添削 ＆ 語彙クイズ）")
 
-    length = len(essay.replace("\n", ""))
-    st.write(f"**現在の文字数：** {length} 文字 （目標：90〜100字）")
+    jp_mode = st.radio(
+        "◆ 学習メニューを選んでください：",
+        ["📝 100字作文（リアルタイム文字数 ＆ AI添削）", "📖 四字熟語・慣用句・ことわざ クイズ"],
+        horizontal=True
+    )
+    st.divider()
 
-    if st.button("先生に添削してもらう", type="primary"):
-        clean_text = essay.replace("\n", "").strip()
-        n = len(clean_text)
-        if n == 0:
-            st.warning("作文を入力してからボタンを押してください。")
-        else:
-            if 90 <= n <= 100:
-                st.success(f"⭕ 【文字数：{n}字】 完璧です！9割以上しっかり書けています。")
-            elif n < 90:
-                st.warning(f"△ 【文字数：{n}字】 少し短いです。あと {90 - n} 字ほど理由や気持ちをくわしく書きましょう。")
+    if jp_mode == "📝 100字作文（リアルタイム文字数 ＆ AI添削）":
+        themes = [
+            "最近「努力してよかった」と感じた出来事を、理由も含めて100字以内で書きなさい。",
+            "「約束を守ること」がなぜ大切なのか、あなたの考えを100字以内で書きなさい。",
+            "周りの人と協力して何かを成し遂げた経験を、学んだことと共に100字以内で書きなさい。",
+            "あなたが大切にしている言葉やモットーについて、理由も含めて100字以内で書きなさい。",
+            "【自由題】過去問のお題に合わせて自分でテーマを決めて書く"
+        ]
+        selected_theme = st.selectbox("◆ 練習するお題を選んでください：", themes)
+        if selected_theme.startswith("【自由題】"):
+            selected_theme = st.text_input("過去問のお題を入力してください：", placeholder="例：あなたが学校生活で一番大切にしていることを100字以内で書きなさい。")
+
+        # リアルタイム文字数カウント用のテキストエリア
+        essay = st.text_area(
+            "ここに作文を入力してください（入力後、枠の外をクリックまたはCtrl+Enterで文字数が即時更新されます）：",
+            height=130,
+            key="realtime_essay"
+        )
+
+        clean_text = essay.replace("\n", "")
+        length = len(clean_text)
+
+        # リアルタイム文字数ゲージとステータス表示
+        col_cnt1, col_cnt2 = st.columns([1, 2])
+        with col_cnt1:
+            if 90 <= length <= 100:
+                st.metric("現在の文字数", f"{length} / 100 文字", "ぴったり合格圏内！")
+            elif length > 100:
+                st.metric("現在の文字数", f"{length} / 100 文字", f"{length - 100} 文字オーバー", delta_color="inverse")
             else:
-                st.error(f"❌ 【文字数：{n}字】 {n - 100} 字オーバーしています。削りましょう。")
+                st.metric("現在の文字数", f"{length} / 100 文字", f"目標90字まであと {90 - length} 字", delta_color="off")
 
-            if clean_text.endswith("。"):
-                st.success("⭕ 【文末の記号】 句点「。」で正しく終わっています。")
-            else:
-                st.warning("△ 【文末の記号】 最後は句点「。」で終わるようにしましょう。")
+        with col_cnt2:
+            progress_val = min(length / 100.0, 1.0)
+            st.write("文字数ゲージ（緑色の満タン近くがベスト！）")
+            st.progress(progress_val)
 
-            has_desu = ("です。" in clean_text) or ("ます。" in clean_text)
-            has_da = ("だ。" in clean_text) or ("である。" in clean_text)
-            if has_desu and has_da:
-                st.error("❌ 【文体の統一】 「です・ます」と「だ・である」が混ざっています。")
+        # AI添削設定（任意）
+        with st.expander("🤖 AIの先生による本格添削を使う（Gemini APIキー設定）"):
+            st.caption("Google AI Studio で取得した無料APIキーを入れると、AIが内容や表現まで詳しく添削してくれます。未入力でも基本ルール添削が使えます。")
+            api_key = st.text_input("Gemini APIキー（AIza...）を入力：", type="password", key="gemini_api_key")
+
+        if st.button("先生に添削してもらう", type="primary", use_container_width=True):
+            trimmed = clean_text.strip()
+            n = len(trimmed)
+            if n == 0:
+                st.warning("作文を入力してからボタンを押してください。")
             else:
-                st.success("⭕ 【文体の統一】 文末の表現がきれいに統一されています。")
+                st.subheader("📋 添削結果")
+                # 1. ルールベースの基本チェック
+                if 90 <= n <= 100:
+                    st.success(f"⭕ 【文字数：{n}字】 9割以上しっかり書けています！")
+                elif n < 90:
+                    st.warning(f"△ 【文字数：{n}字】 少し短いです。あと {90 - n} 字ほど理由や気持ちをくわしく書きましょう。")
+                else:
+                    st.error(f"❌ 【文字数：{n}字】 {n - 100} 字オーバーしています。削りましょう。")
+
+                if trimmed.endswith("。"):
+                    st.success("⭕ 【文末の記号】 句点「。」で正しく終わっています。")
+                else:
+                    st.warning("△ 【文末の記号】 最後は句点「。」で終わるようにしましょう。")
+
+                has_desu = ("です。" in trimmed) or ("ます。" in trimmed)
+                has_da = ("だ。" in trimmed) or ("である。" in trimmed)
+                if has_desu and has_da:
+                    st.error("❌ 【文体の統一】 「です・ます」と「だ・である」が混ざっています。")
+                else:
+                    st.success("⭕ 【文体の統一】 文末の表現がきれいに統一されています。")
+
+                # 2. Gemini APIキーが入力されている場合はAI添削を実行
+                if api_key.strip():
+                    with st.spinner("AIの先生が作文を読んで添削しています..."):
+                        try:
+                            ai_feedback = ask_gemini_essay(api_key, selected_theme, trimmed)
+                            st.info("🤖 **AIの先生からのくわしい添削アドバイス**")
+                            st.markdown(ai_feedback)
+                        except Exception as e:
+                            st.error(f"AI添削の通信でエラーが出ました（APIキーを確認してください）：{e}")
+
+    else:
+        # 四字熟語・慣用句・ことわざクイズ
+        jp_filter = st.selectbox("◆ ジャンルを選択：", ["すべてミックス", "【四字熟語】", "【慣用句】", "【ことわざ】"])
+
+        def pick_jp_q():
+            if jp_filter == "すべてミックス":
+                return random.choice(st.session_state.jp_pool)
+            filtered = [item for item in st.session_state.jp_pool if item["q"].startswith(jp_filter)]
+            return random.choice(filtered) if filtered else random.choice(st.session_state.jp_pool)
+
+        if "jp_current" not in st.session_state:
+            st.session_state.jp_current = pick_jp_q()
+
+        curr_jp = st.session_state.jp_current
+        st.info(curr_jp["q"])
+
+        with st.form("jp_quiz_form"):
+            jp_ans = st.text_input("答えを入力してください：")
+            c1, c2 = st.columns(2)
+            sub_jp = c1.form_submit_button("答え合わせ", use_container_width=True, type="primary")
+            nxt_jp = c2.form_submit_button("次の問題へ ➡", use_container_width=True)
+
+            if sub_jp:
+                st.session_state.jp_total += 1
+                if jp_ans.strip() == curr_jp["a"]:
+                    st.session_state.jp_score += 1
+                    st.success(f"⭕ 大正解！（答え：{curr_jp['a']}）\n\n【解説】{curr_jp['exp']}")
+                else:
+                    st.error(f"❌ おしい！ 正解は「{curr_jp['a']}」です。\n\n【解説】{curr_jp['exp']}")
+
+            if nxt_jp:
+                st.session_state.jp_current = pick_jp_q()
+                st.rerun()
+
+        with st.expander("＋ 四字熟語・慣用句・ことわざの問題を追加する"):
+            cat_tag = st.selectbox("種類", ["【四字熟語】", "【慣用句】", "【ことわざ】"])
+            nq = st.text_input("問題文（意味や穴埋め）", key="jp_nq")
+            na = st.text_input("正解", key="jp_na")
+            nexp = st.text_input("解説メモ（任意）", key="jp_nexp")
+            if st.button("語彙リストに追加", key="jp_addbtn"):
+                if nq.strip() and na.strip():
+                    st.session_state.jp_pool.append({
+                        "q": f"{cat_tag}{nq.strip()}",
+                        "a": na.strip(),
+                        "exp": nexp.strip() or "自分で追加した語彙問題です。"
+                    })
+                    st.success("追加しました！次の問題から出題されます。")
 
 # ==========================================
 # 理科・社会 共通のクイズ表示関数
